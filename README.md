@@ -97,10 +97,3 @@ threshold approximation, the `50` bps Combo CAGR improves to `27.05%`.
   extra assumptions and in-sample optimization that need walk-forward validation.
 - Alpha is a simple annualized daily intercept versus buy-and-hold BTC with zero
   risk-free rate.
-
-## Resume-Ready Framing
-
-This project is much closer to resume-ready than the original notebook because it is
-reproducible, parameterized, and includes cost sensitivity. Before public GitHub upload,
-remove or quarantine the old notebook, confirm no credentials are committed, and add a
-short methodology note explaining the date-range difference versus the paper.
