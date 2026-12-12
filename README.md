@@ -1,99 +1,60 @@
 # BTC Donchian Trend Replication
 
-This is a clean, command-line replication of the Bitcoin trend-following section of
-`Catching Crypto Trends`, using local daily BTC OHLCV data.
+A Python replication of the long-only Bitcoin trend-following strategy in [*Catching Crypto Trends: A Tactical Approach for Bitcoin and Altcoins*](https://papers.ssrn.com/sol3/papers.cfm?abstract_id=5209907) by Carlo Zarattini, Alberto Pagani, and Andrea Barbon.
 
-The project intentionally separates the paper-style baseline from the messy notebook
-extension ideas. The baseline is resume-usable; the ladder/partial-exit idea should
-stay labeled as an extension if added later.
+The combined strategy achieved **30.24% CAGR before costs** and **25.77% CAGR under a 50 basis point transaction-cost assumption**. The gross results were close to the paper’s, although this replication uses a sample that starts two months later.
 
-## What The Baseline Implements
+![Bitcoin trend-following equity curves](results/btc_trend_equity_curves.png)
 
-- Daily BTC OHLCV input.
-- Donchian channels from closing prices.
-- Lookbacks: `5, 10, 20, 30, 60, 90, 150, 250, 360`.
-- Long-only breakout entry when the close reaches the upper Donchian channel.
-- Exit when the close is at or below the active trailing stop.
-- Trailing stop initialized at `DonchianMid` and updated upward only.
-- 90-day annualized volatility targeting at 25%.
-- Maximum allocation capped at 200%.
-- Combo model equal-weights the nine lookback-specific submodels.
-- Transaction-cost scenarios: `0`, `10`, `25`, and `50` bps.
-- A documented 20% threshold approximation for volatility-driven resizing.
+## Results
 
-## Timing Assumptions
+The **Combo** strategy gives equal weight to nine models with different Donchian lookbacks. Both columns below exclude transaction costs.
 
-Signals are computed after the close on day `t`. The resulting target exposure is used
-for the close-to-close return on day `t+1`.
+| Metric | This replication | Paper, Table 1 |
+| --- | ---: | ---: |
+| CAGR | 30.24% | 30% |
+| Annualized volatility | 16.54% | 17% |
+| Sharpe ratio | 1.68 | 1.58 |
+| Maximum drawdown, magnitude | 18.43% | 19% |
 
-Transaction costs are charged on the absolute change in target notional weight and are
-aligned with the next daily return. The baseline uses no intraday stop/target path
-assumption.
+At 50 bps, Combo CAGR fell to **25.77%**. In a separate sensitivity run at the same cost, using an approximate 20% threshold for volatility-driven resizing brought CAGR to **27.05%**. Both variants were evaluated over the same historical sample.
 
-## Data Used For This Run
+![Transaction-cost sensitivity](results/btc_trend_cost_sensitivity.png)
 
-The run used:
+## Strategy
 
-`C:\Users\techn\Downloads\Bitcoin_02_03_2015-29_04_2015_historical_data_coinmarketcap.csv`
+- Build Donchian channels from daily Bitcoin closing prices using lookbacks of `5`, `10`, `20`, `30`, `60`, `90`, `150`, `250`, and `360` days.
+- Enter a long position when the close reaches the upper channel. Initialize the trailing stop at the channel midpoint and allow it to move only upward while the position is open. Exit when the close reaches or falls below the stop.
+- Size positions to target 25% annualized volatility using a 90-day volatility estimate, with a maximum allocation of 200%.
+- Give the nine models equal weight in the Combo strategy. Compare results at `0`, `10`, `25`, and `50` bps of transaction costs.
 
-That file contains 3,670 rows after capping the sample at `2025-03-19`, spanning
-`2015-03-03` to `2025-03-19`. This is close to, but not identical to, the paper's
-reported `2015-01-01` to `2025-03-19` period.
+Signals are calculated at the close on day `t`. The resulting target exposure is applied to the following close-to-close return. Transaction costs are charged on the absolute change in target notional weight and aligned with that next return.
 
-The two local files named `Bitcoin_10_04_2015-09_04_2025...` appear to contain only
-400 rows each, so they are not the best default for this replication.
+## Data and reproduction
 
-## Run
+The reported run used a CoinMarketCap export of daily Bitcoin OHLCV data. After applying the end-date cutoff, the dataset contained **3,670 rows** from **March 3, 2015 to March 19, 2025**. The paper’s sample runs from **January 1, 2015 to March 19, 2025**.
 
-From this folder:
+Place your daily Bitcoin OHLCV export in the repository root as `btc_daily.csv`, keeping the original CSV headers. From the repository root, run:
 
-```powershell
-python .\crypto_trend_replication.py `
-  --input "C:\Users\techn\Downloads\Bitcoin_02_03_2015-29_04_2015_historical_data_coinmarketcap.csv" `
-  --output-dir ".\results" `
-  --end-date 2025-03-19
+```bash
+python crypto_trend_replication.py --input btc_daily.csv --output-dir results --end-date 2025-03-19
 ```
 
-The script also accepts multiple input CSV paths after `--input`; duplicate dates are
-deduplicated after sorting.
+Use a different path after `--input` if your CSV is stored elsewhere. To combine multiple exports, pass their paths after `--input`; the script sorts observations by date and deduplicates dates. The results above correspond to the sample described here.
 
-## Outputs
+## Output files
 
-- `results/btc_trend_summary.csv`
-- `results/btc_trend_trades.csv`
-- `results/btc_trend_equity_curves.csv`
-- `results/btc_trend_summary.json`
-- `results/btc_trend_equity_curves.png`
-- `results/btc_trend_drawdown.png`
-- `results/btc_trend_cost_sensitivity.png`
+| File | Contents |
+| --- | --- |
+| `results/btc_trend_summary.csv` and `.json` | Strategy performance metrics |
+| `results/btc_trend_trades.csv` | Trade records |
+| `results/btc_trend_equity_curves.csv` and `.png` | Equity curve data and chart |
+| `results/btc_trend_drawdown.png` | Drawdown chart |
+| `results/btc_trend_cost_sensitivity.csv` and `.png` | Transaction-cost sensitivity data and chart |
 
-An additional helper file, `results/btc_trend_cost_sensitivity.csv`, is written for
-chart auditability.
+## Limitations
 
-## Headline Results
-
-Gross, 0 bps Combo result from the local run:
-
-- CAGR: `30.24%`
-- Annualized volatility: `16.54%`
-- Sharpe: `1.68`
-- Max drawdown: `-18.43%`
-
-The paper reports Combo results of roughly `30%` CAGR, `17%` volatility, `1.58`
-Sharpe, and `19%` max drawdown. The match is directionally strong, but it should not
-be presented as exact because the local data starts later than the paper sample and
-may differ in cleaning/vendor details.
-
-At `50` bps, the Combo CAGR falls to `25.77%`. With the 20% volatility-resizing
-threshold approximation, the `50` bps Combo CAGR improves to `27.05%`.
-
-## Interview Caveats
-
-- This is a paper replication, not proof of live tradability.
-- The baseline uses close-only execution and avoids intraday same-bar ambiguity.
-- The notebook extension has visible API credentials in source according to the audit;
-  rotate/revoke those credentials before any public upload.
-- The ladder-exit notebook logic was not promoted into the baseline because it uses
-  extra assumptions and in-sample optimization that need walk-forward validation.
-- Alpha is a simple annualized daily intercept versus buy-and-hold BTC with zero
-  risk-free rate.
+- The later sample start and possible differences in data preparation make this an approximate replication.
+- The backtest uses daily closes and modeled transaction costs. It does not simulate intraday fills or establish live execution performance.
+- The resizing threshold was tested on the same historical sample. Its effect on unseen data remains untested.
+- Reported alpha is the annualized intercept from a daily regression against buy-and-hold BTC, using a zero risk-free rate.
